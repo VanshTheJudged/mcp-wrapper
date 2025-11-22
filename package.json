@@ -1,0 +1,13 @@
+{
+  "name": "mcp-wrapper",
+  "version": "1.0.0",
+  "main": "wrapper.js",
+  "type": "module",
+  "dependencies": {
+    "ws": "^8.13.0",
+    "node-fetch": "^3.3.2"
+  },
+  "scripts": {
+    "start": "node wrapper.js"
+  }
+}

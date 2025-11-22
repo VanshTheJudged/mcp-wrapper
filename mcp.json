@@ -1,0 +1,11 @@
+{
+  "name": "Company Search Wrapper",
+  "version": "1.0.0",
+  "description": "WebSocket wrapper for the MCP company search server.",
+  "servers": [
+    {
+      "type": "http",
+      "url": "https://mcp-server-whjd.onrender.com"
+    }
+  ]
+}
