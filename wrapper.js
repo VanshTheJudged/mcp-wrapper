@@ -2,12 +2,11 @@
 import WebSocket, { WebSocketServer } from "ws";
 import fetch from "node-fetch";
 
-const RENDER_BASE_URL = "https://mcp-server-whjd.onrender.com"; // your hosted MCP API
+const RENDER_BASE_URL = "https://mcp-server-whjd.onrender.com"; // your hosted MCP server
 
-// IMPORTANT: Render gives the port through process.env.PORT
+// Render always assigns PORT → YOU MUST LISTEN ON IT
 const PORT = process.env.PORT || 5001;
 
-// WebSocket server must listen on that port
 const wss = new WebSocketServer({ port: PORT });
 
 console.log("MCP WebSocket wrapper running on ws://localhost:" + PORT);
@@ -22,28 +21,54 @@ wss.on("connection", (socket) => {
 
       let result = null;
 
-      // Map MCP methods → Your REST MCP server
-      if (method === "search") {
+      // --------------------------------------------
+      // SEARCH TOOL (supports both MCP naming styles)
+      // --------------------------------------------
+      if (method === "search" || method === "search_companies") {
         const res = await fetch(`${RENDER_BASE_URL}/search`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(params)
+          body: JSON.stringify(params || {})
         });
 
-        result = await res.json();
+        // if server returns HTML -> throw readable error
+        const text = await res.text();
+        try {
+          result = JSON.parse(text);
+        } catch {
+          throw new Error("Server returned non-JSON: " + text.slice(0, 80));
+        }
       }
 
-      else if (method === "get_company") {
+      // -----------------------------------------------------
+      // GET COMPANY TOOL (supports get_company + get-company)
+      // -----------------------------------------------------
+      else if (method === "get_company" || method === "get-company") {
         const url = new URL(`${RENDER_BASE_URL}/get-company`);
 
         if (params?.name) url.searchParams.append("name", params.name);
         if (params?.id) url.searchParams.append("id", params.id);
 
         const res = await fetch(url);
-        result = await res.json();
+
+        const text = await res.text();
+        try {
+          result = JSON.parse(text);
+        } catch {
+          throw new Error("Server returned non-JSON: " + text.slice(0, 80));
+        }
       }
 
-      // Return JSON-RPC response
+      // -----------------------------------------------------
+      // UNKNOWN TOOL
+      // -----------------------------------------------------
+      else {
+        throw new Error("Unknown MCP method: " + method);
+      }
+
+      // -----------------------------------------------------
+      // REPLY JSON-RPC TO CLIENT
+      // -----------------------------------------------------
       socket.send(JSON.stringify({
         jsonrpc: "2.0",
         id,
@@ -56,7 +81,7 @@ wss.on("connection", (socket) => {
       socket.send(
         JSON.stringify({
           jsonrpc: "2.0",
-          error: { message: "Wrapper failed", details: err + "" }
+          error: { message: "Wrapper failed", details: err.toString() }
         })
       );
     }
